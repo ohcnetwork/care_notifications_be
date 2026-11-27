@@ -63,6 +63,9 @@ def notify_users(
             title=title,
             body=body,
             payload={
+                # Browsers replace a notification that has the same tag. Low stock and
+                # near expiry share a resource, so the tag must include the event.
+                "external_id": f"{event_type}:{resource_id}",
                 "event_type": event_type,
                 "resource_type": resource_type,
                 "resource_id": str(resource_id),
