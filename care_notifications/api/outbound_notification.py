@@ -3,12 +3,14 @@ from care.emr.api.viewsets.base import (
     EMRListMixin,
     EMRRetrieveMixin,
 )
+from care.emr.models.scheduling.booking import TokenBooking
 from care.security.authorization import AuthorizationController
 from django_filters import rest_framework as filters
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.filters import OrderingFilter
 from rest_framework.permissions import IsAuthenticated
 
+from care_notifications.common.types import ResourceType
 from care_notifications.models.outbound_notification import OutboundNotification
 from care_notifications.resources.outbound_notification.spec import (
     OutboundNotificationListSpec,
@@ -33,7 +35,13 @@ class OutboundNotificationViewSet(EMRListMixin, EMRRetrieveMixin, EMRBaseViewSet
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        if not AuthorizationController.call("can_list_all_notifications", self.request.user):
+        facilities = AuthorizationController.call("get_notification_admin_facilities", self.request.user)
+        if facilities is None:
+            return queryset
+        if not facilities:
             raise PermissionDenied("You do not have permission to view these notifications")
-        return queryset
+        bookings = TokenBooking.objects.filter(
+            token_slot__resource__facility__external_id__in=facilities
+        ).values("external_id")
+        return queryset.filter(resource_type=ResourceType.booking.value, resource_id__in=bookings)
 

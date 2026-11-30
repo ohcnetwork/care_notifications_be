@@ -3,6 +3,7 @@ from care.emr.resources.encounter.constants import ClassChoices
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
+from care_notifications.common.beds import occupied_beds
 from care_notifications.handlers.encounter.ip_created import handle_ip_created
 from care_notifications.settings import plugin_settings
 
@@ -41,5 +42,9 @@ def handle_notification(sender, instance: Encounter, created: bool, **kwargs):
     now_ip_with_location = (new_class == imp) and (new_location_id is not None)
     was_ip_with_location = (old_class == imp) and (old_location_id is not None)
 
-    if now_ip_with_location and not was_ip_with_location:
-        handle_ip_created(instance)
+    if not now_ip_with_location or was_ip_with_location:
+        return
+    # Core clears and re-sets current_location during a bed move; only the first bed is an admission.
+    if old_class == imp and occupied_beds(instance.id).count() > 1:
+        return
+    handle_ip_created(instance)

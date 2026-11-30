@@ -3,6 +3,7 @@ from care.emr.resources.service_request.spec import ServiceRequestStatusChoices
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
+from care_notifications.handlers.service_request.duplicate import handle_duplicate
 from care_notifications.handlers.service_request.raised import handle_raised
 from care_notifications.settings import plugin_settings
 
@@ -34,3 +35,4 @@ def handle_notification(sender, instance: ServiceRequest, created: bool, **kwarg
         return
 
     handle_raised(instance)
+    handle_duplicate(instance)
