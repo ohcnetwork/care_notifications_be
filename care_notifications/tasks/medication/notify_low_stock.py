@@ -1,6 +1,7 @@
 from care.emr.models.inventory_item import InventoryItem
 from celery import shared_task
 
+from care_notifications.common.quantity import format_quantity
 from care_notifications.common.types import EventType, ResourceType
 from care_notifications.recipients.location import location_org_members
 from care_notifications.settings import plugin_settings
@@ -20,7 +21,7 @@ def notify_medication_low_stock(inventory_item_id: int):
 
     context = {
         "product_name": item.product.product_knowledge.name,
-        "net_content": item.net_content,
+        "net_content": format_quantity(item.net_content),
         "location_name": item.location.name,
     }
     title = plugin_settings.MEDICATION_LOW_STOCK_TITLE.format(**context)

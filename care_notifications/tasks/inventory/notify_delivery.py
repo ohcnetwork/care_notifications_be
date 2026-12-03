@@ -4,14 +4,11 @@ from care.emr.resources.inventory.supply_delivery.delivery_order import (
 )
 from celery import shared_task
 
+from care_notifications.common.quantity import format_quantity
 from care_notifications.common.types import EventType, ResourceType
 from care_notifications.settings import plugin_settings
 from care_notifications.tasks.common import notify_users
-from care_notifications.tasks.inventory.common import (
-    destination_recipients,
-    format_quantity,
-    order_payload,
-)
+from care_notifications.tasks.inventory.common import destination_recipients, order_payload
 
 RETRY = {"autoretry_for": (Exception,), "retry_kwargs": {"max_retries": 3, "countdown": 60}}
 

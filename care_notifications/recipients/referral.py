@@ -1,3 +1,4 @@
+from care.emr.models import Encounter
 from care.users.models import User
 
 
@@ -15,4 +16,10 @@ def referral_facility(referral):
         return availability.internal_organization.facility
     if referral.encounter_id:
         return referral.encounter.facility
-    return None
+    latest = (
+        Encounter.objects.filter(patient_id=referral.patient_id)
+        .select_related("facility")
+        .order_by("-created_date")
+        .first()
+    )
+    return latest.facility if latest else None

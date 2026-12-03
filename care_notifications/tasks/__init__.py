@@ -18,6 +18,9 @@ from care_notifications.tasks.diagnostic_report.notify_ready import (
 from care_notifications.tasks.encounter.notify_bed_transferred import (
     notify_encounter_bed_transferred,
 )
+from care_notifications.tasks.encounter.notify_tag_added import (
+    notify_encounter_tags_added,
+)
 from care_notifications.tasks.encounter.notify_ip_created import (
     notify_encounter_ip_created,
 )

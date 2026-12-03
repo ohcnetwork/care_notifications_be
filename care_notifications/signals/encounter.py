@@ -5,6 +5,7 @@ from django.dispatch import receiver
 
 from care_notifications.common.beds import occupied_beds
 from care_notifications.handlers.encounter.ip_created import handle_ip_created
+from care_notifications.handlers.encounter.tag_added import handle_tags_added
 from care_notifications.settings import plugin_settings
 
 
@@ -13,25 +14,30 @@ def capture_state(sender, instance: Encounter, **kwargs):
     if not plugin_settings.ENCOUNTER_NOTIFICATIONS_ENABLED:
         return
 
+    instance._previous_encounter_class = None
+    instance._previous_current_location_id = None
+    instance._previous_tags = []
     if not instance.pk:
-        instance._previous_encounter_class = None
-        instance._previous_current_location_id = None
         return
     try:
-        previous = sender.objects.only("encounter_class", "current_location_id").get(
+        previous = sender.objects.only("encounter_class", "current_location_id", "tags").get(
             pk=instance.pk
         )
         instance._previous_encounter_class = previous.encounter_class
         instance._previous_current_location_id = previous.current_location_id
+        instance._previous_tags = previous.tags or []
     except sender.DoesNotExist:
-        instance._previous_encounter_class = None
-        instance._previous_current_location_id = None
+        pass
 
 
 @receiver(post_save, sender=Encounter)
 def handle_notification(sender, instance: Encounter, created: bool, **kwargs):
     if not plugin_settings.ENCOUNTER_NOTIFICATIONS_ENABLED:
         return
+
+    added_tags = set(instance.tags or []) - set(getattr(instance, "_previous_tags", []))
+    if added_tags:
+        handle_tags_added(instance, sorted(added_tags))
 
     new_class = instance.encounter_class
     new_location_id = instance.current_location_id

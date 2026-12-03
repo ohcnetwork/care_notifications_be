@@ -7,7 +7,7 @@ CARE plug that sends notifications to patients (SMS) and clinicians (in-app + we
 1. Token bookings — confirm, reminder, cancel, reschedule. (patient SMS + user in-app/web push)
 2. Service requests — raised, duplicate, repeated within 30 days. (in-app)
 3. Diagnostic reports — ready. (in-app)
-4. Encounters — IP admission with location assigned, bed change. (in-app)
+4. Encounters — IP admission with location assigned, bed change, watched tag added (e.g. emergency). (in-app)
 5. Medication stock — near expiry, low stock. (in-app)
 6. Stock deliveries — damaged, abandoned. (in-app)
 7. Referrals — raised. (in-app)
@@ -98,6 +98,10 @@ Duplicate and repeat alerts go to the requesters of the new and the earlier SR; 
 | `ENCOUNTER_NOTIFY_BED_TRANSFERRED` | `True` | Notify when an encounter that already occupied a bed (`active` / `completed`; planned and reserved don't count) gets a new `active` bed. Sent to the care team, the encounter's orgs and the new location's orgs. A bed move does not re-send the IP admission alert. |
 | `ENCOUNTER_BED_TRANSFERRED_TITLE` | `{patient_name} moved to {location_name}` | Inbox title. |
 | `ENCOUNTER_BED_TRANSFERRED_BODY` | `Moved from {previous_location_name} to {location_name}` | Inbox body. |
+| `ENCOUNTER_NOTIFY_TAG_ADDED` | `True` | Notify when a watched tag is added to an encounter. Sent to the encounter's care team; if it has none, to the encounter's orgs. |
+| `ENCOUNTER_TAG_NOTIFY_NAMES` | `["emergency"]` | Tag names to watch. Env: comma-separated, e.g. `ENCOUNTER_TAG_NOTIFY_NAMES=emergency,code blue`. Names are lowercased and trimmed, then matched exactly (no partial matches) against the tag's display name or the name of any of its parent tags, so listing a parent (`emergency`) also covers its child tags (`Emergency 1`, `Emergency 2`). Only tag configs with resource `encounter` count; patient tags never trigger. One alert per tag added; removing a tag sends nothing, re-adding alerts again. Empty disables it. |
+| `ENCOUNTER_TAG_ADDED_TITLE` | `{tag_name}: {patient_name}` | Inbox title. |
+| `ENCOUNTER_TAG_ADDED_BODY` | `{patient_name} was tagged {tag_name}.` | Inbox body. |
 
 ### Medication stock (in-app)
 
@@ -168,6 +172,7 @@ Message bodies are Python `str.format` templates. Available placeholders per eve
 | Diagnostic report ready | `{patient_name}` |
 | Encounter IP created | `{patient_name}`, `{location_name}` |
 | Encounter bed transferred | `{patient_name}`, `{location_name}` (new bed), `{previous_location_name}` |
+| Encounter tag added | `{patient_name}`, `{tag_name}`, `{location_name}` (current bed, empty if none) |
 | Medication near expiry | `{product_name}`, `{expiration_date}`, `{location_name}`, `{net_content}` |
 | Medication low stock | `{product_name}`, `{net_content}`, `{location_name}` |
 | Supply delivery damaged / abandoned | `{product_name}`, `{quantity}`, `{order_name}`, `{location_name}` |
@@ -190,7 +195,7 @@ Inbox feed. Ordered via `?ordering=` on `created_date` or `modified_date` (prefi
 
 | Filter | Type | Possible values |
 |---|---|---|
-| `event_type` | string (iexact) | `booking_confirmation`, `booking_reminder`, `booking_cancellation`, `booking_reschedule`, `service_request_raised`, `diagnostic_report_ready`, `encounter_ip_created`, `encounter_bed_transferred`, `medication_stock_near_expiry`, `medication_stock_low`, `supply_delivery_damaged`, `supply_delivery_abandoned`, `delivery_order_abandoned`, `referral_raised`, `service_request_duplicate`, `service_request_repeat`, `medication_request_duplicate` |
+| `event_type` | string (iexact) | `booking_confirmation`, `booking_reminder`, `booking_cancellation`, `booking_reschedule`, `service_request_raised`, `diagnostic_report_ready`, `encounter_ip_created`, `encounter_bed_transferred`, `encounter_tag_added`, `medication_stock_near_expiry`, `medication_stock_low`, `supply_delivery_damaged`, `supply_delivery_abandoned`, `delivery_order_abandoned`, `referral_raised`, `service_request_duplicate`, `service_request_repeat`, `medication_request_duplicate` |
 | `resource_type` | string (iexact) | `booking`, `service_request`, `diagnostic_report`, `encounter`, `medication_stock`, `delivery_order`, `referral`, `medication_request` |
 | `resource_id` | UUID | external_id of the underlying resource |
 | `recipient` | UUID | external_id of the recipient user. Another user's id needs an admin role in the notification's facility (see Visibility) |
@@ -250,7 +255,7 @@ Both the in-app row (inbox API) and the web-push `event.data` carry the same tar
 |---|---|---|
 | `resource_type` | top-level | one of `encounter`, `service_request`, `diagnostic_report`, `medication_stock`, `booking`, `delivery_order`, `referral`, `medication_request` |
 | `resource_id` | top-level | the resource's external_id |
-| `facility_id` | top-level | facility external_id. For `referral` it is the receiving facility and is `null` when the referral goes to an external organization |
+| `facility_id` | top-level | facility external_id. For `referral` it is the receiving facility; for a referral to an external organization it falls back to the referring encounter's facility, then the patient's most recent encounter's facility |
 | `payload.patient_id` | `payload` | present for `encounter`, `diagnostic_report`, `booking`, `referral`, `medication_request`, and the SR duplicate / repeat events |
 | `payload.encounter_id` | `payload` | present for `medication_request` |
 | `payload.previous_id` | `payload` | present for duplicate / repeat events: the earlier SR / MR |
@@ -268,7 +273,7 @@ Both the in-app row (inbox API) and the web-push `event.data` carry the same tar
 | `service_request` | `/facility/{facility_id}/service_requests/{resource_id}` |
 | `diagnostic_report` | `/facility/{facility_id}/patient/{patient_id}/diagnostic_reports/{resource_id}` |
 | `medication_stock` | `/facility/{facility_id}/locations/{location_id}` |
-| `delivery_order` | internal: `/facility/{facility_id}/locations/{location_id}/inventory/internal/incoming/deliveries/{resource_id}`; external: `/facility/{facility_id}/locations/{location_id}/inventory/external/deliveries/incoming/{resource_id}` |
+| `delivery_order` | internal: `/facility/{facility_id}/locations/{location_id}/inventory/internal/receive/deliveries/{resource_id}`; external: `/facility/{facility_id}/locations/{location_id}/inventory/external/deliveries/incoming/{resource_id}` |
 | `booking` | `/facility/{facility_id}/patient/{patient_id}/appointments/{resource_id}` |
 | `referral` | `/referrals/{resource_id}` |
 | `medication_request` | `/facility/{facility_id}/patient/{patient_id}/encounter/{encounter_id}/medicines` |
@@ -301,7 +306,7 @@ function notificationPath(n: Notification): string | null {
       return `/referrals/${resource_id}`;
     case "delivery_order":
       return payload.order_kind === "internal"
-        ? `/facility/${facility_id}/locations/${payload.location_id}/inventory/internal/incoming/deliveries/${resource_id}`
+        ? `/facility/${facility_id}/locations/${payload.location_id}/inventory/internal/receive/deliveries/${resource_id}`
         : `/facility/${facility_id}/locations/${payload.location_id}/inventory/external/deliveries/incoming/${resource_id}`;
     default:
       return null; 

@@ -21,6 +21,7 @@ class EventType(str, Enum):
     service_request_raised = "service_request_raised"
     encounter_ip_created = "encounter_ip_created"
     encounter_bed_transferred = "encounter_bed_transferred"
+    encounter_tag_added = "encounter_tag_added"
     medication_stock_near_expiry = "medication_stock_near_expiry"
     medication_stock_low = "medication_stock_low"
     supply_delivery_damaged = "supply_delivery_damaged"
