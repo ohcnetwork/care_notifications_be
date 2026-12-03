@@ -15,8 +15,24 @@ from care_notifications.tasks.booking.sweep_reminders import sweep_reminders
 from care_notifications.tasks.diagnostic_report.notify_ready import (
     notify_diagnostic_report_ready,
 )
+from care_notifications.tasks.encounter.notify_bed_transferred import (
+    notify_encounter_bed_transferred,
+)
+from care_notifications.tasks.encounter.notify_tag_added import (
+    notify_encounter_tags_added,
+)
 from care_notifications.tasks.encounter.notify_ip_created import (
     notify_encounter_ip_created,
+)
+from care_notifications.tasks.inventory.notify_delivery import (
+    notify_supply_delivery_abandoned,
+    notify_supply_delivery_damaged,
+)
+from care_notifications.tasks.inventory.notify_order_abandoned import (
+    notify_delivery_order_abandoned,
+)
+from care_notifications.tasks.medication_request.notify_duplicate import (
+    notify_medication_request_duplicate,
 )
 from care_notifications.tasks.medication.notify_low_stock import (
     notify_medication_low_stock,
@@ -25,6 +41,10 @@ from care_notifications.tasks.medication.notify_near_expiry import (
     notify_medication_near_expiry,
 )
 from care_notifications.tasks.medication.sweep import sweep_medication_stock
+from care_notifications.tasks.referral.notify_raised import notify_referral_raised
+from care_notifications.tasks.service_request.notify_duplicate import (
+    notify_service_request_duplicate,
+)
 from care_notifications.tasks.service_request.notify_raised import (
     notify_service_request_raised,
 )

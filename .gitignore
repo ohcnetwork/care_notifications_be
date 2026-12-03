@@ -10,3 +10,13 @@ dist/
 .DS_Store
 .idea
 webpush_test/
+
+# Local dev / testing
+smoke_test.py
+docker-compose.dev.yml
+docker-compose.override.yml
+.claude/
+.vscode/
+.env
+.env.*
+*.log

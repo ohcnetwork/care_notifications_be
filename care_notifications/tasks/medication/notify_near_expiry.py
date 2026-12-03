@@ -1,6 +1,7 @@
 from care.emr.models.inventory_item import InventoryItem
 from celery import shared_task
 
+from care_notifications.common.quantity import format_quantity
 from care_notifications.common.types import EventType, ResourceType
 from care_notifications.recipients.location import location_org_members
 from care_notifications.settings import plugin_settings
@@ -23,7 +24,7 @@ def notify_medication_near_expiry(inventory_item_id: int):
         "product_name": item.product.product_knowledge.name,
         "expiration_date": expiration.strftime("%d %b %Y") if expiration else "",
         "location_name": item.location.name,
-        "net_content": item.net_content,
+        "net_content": format_quantity(item.net_content),
     }
     title = plugin_settings.MEDICATION_NEAR_EXPIRY_TITLE.format(**context)
     body = plugin_settings.MEDICATION_NEAR_EXPIRY_BODY.format(**context)

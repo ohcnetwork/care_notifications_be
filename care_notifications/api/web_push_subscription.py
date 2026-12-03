@@ -1,5 +1,4 @@
 from care.emr.api.viewsets.base import EMRBaseViewSet, EMRListMixin
-from care.security.authorization import AuthorizationController
 from pydantic import BaseModel
 from rest_framework import status
 from rest_framework.decorators import action
@@ -32,10 +31,7 @@ class WebPushSubscriptionViewSet(EMRListMixin, EMRBaseViewSet):
     pydantic_read_model = WebPushSubscriptionListSpec
 
     def get_queryset(self):
-        queryset = super().get_queryset()
-        if AuthorizationController.call("can_list_all_notifications", self.request.user):
-            return queryset
-        return queryset.filter(user=self.request.user)
+        return super().get_queryset().filter(user=self.request.user)
 
     def create(self, request, *args, **kwargs):
         payload = WebPushSubscribeRequest.model_validate(request.data)

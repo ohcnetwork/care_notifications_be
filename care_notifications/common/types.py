@@ -7,6 +7,9 @@ class ResourceType(str, Enum):
     service_request = "service_request"
     encounter = "encounter"
     medication_stock = "medication_stock"
+    delivery_order = "delivery_order"
+    referral = "referral"
+    medication_request = "medication_request"
 
 
 class EventType(str, Enum):
@@ -17,6 +20,15 @@ class EventType(str, Enum):
     diagnostic_report_ready = "diagnostic_report_ready"
     service_request_raised = "service_request_raised"
     encounter_ip_created = "encounter_ip_created"
+    encounter_bed_transferred = "encounter_bed_transferred"
+    encounter_tag_added = "encounter_tag_added"
     medication_stock_near_expiry = "medication_stock_near_expiry"
     medication_stock_low = "medication_stock_low"
+    supply_delivery_damaged = "supply_delivery_damaged"
+    supply_delivery_abandoned = "supply_delivery_abandoned"
+    delivery_order_abandoned = "delivery_order_abandoned"
+    referral_raised = "referral_raised"
+    service_request_duplicate = "service_request_duplicate"
+    service_request_repeat = "service_request_repeat"
+    medication_request_duplicate = "medication_request_duplicate"
 

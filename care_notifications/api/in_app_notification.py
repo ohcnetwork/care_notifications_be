@@ -42,18 +42,26 @@ class InAppNotificationViewSet(EMRListMixin, EMRRetrieveMixin, EMRBaseViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        if AuthorizationController.call("can_list_all_notifications", self.request.user):
-            return queryset
-        return queryset.filter(recipient=self.request.user)
+        user = self.request.user
+        recipient = self.request.query_params.get("recipient")
+        if self.action == "list" and recipient and recipient != str(user.external_id):
+            facilities = AuthorizationController.call("get_notification_admin_facilities", user)
+            if facilities is None:
+                return queryset
+            return queryset.filter(facility_id__in=facilities)
+        return queryset.filter(recipient=user)
+
+    def own_notifications(self, ids):
+        return InAppNotification.objects.filter(recipient=self.request.user, external_id__in=ids)
 
     @action(detail=False, methods=["POST"])
     def mark_read(self, request, *args, **kwargs):
         payload = InAppNotificationMarkReadRequest.model_validate(request.data)
-        updated = self.get_queryset().filter(external_id__in=payload.ids).update(read_at=timezone.now())
+        updated = self.own_notifications(payload.ids).update(read_at=timezone.now())
         return Response({"updated": updated})
 
     @action(detail=False, methods=["POST"])
     def mark_unread(self, request, *args, **kwargs):
         payload = InAppNotificationMarkReadRequest.model_validate(request.data)
-        updated = self.get_queryset().filter(external_id__in=payload.ids).update(read_at=None)
+        updated = self.own_notifications(payload.ids).update(read_at=None)
         return Response({"updated": updated})
