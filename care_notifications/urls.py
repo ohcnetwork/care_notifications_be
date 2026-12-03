@@ -1,5 +1,7 @@
+from django.urls import path
 from rest_framework.routers import DefaultRouter
 
+from care_notifications.api.healthz import healthz
 from care_notifications.api.in_app_notification import InAppNotificationViewSet
 from care_notifications.api.outbound_notification import OutboundNotificationViewSet
 from care_notifications.api.web_push_subscription import WebPushSubscriptionViewSet
@@ -21,4 +23,4 @@ router.register(
     basename="web_push_subscriptions",
 )
 
-urlpatterns = router.urls
+urlpatterns = [path("healthz", healthz), *router.urls]
