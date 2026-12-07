@@ -7,7 +7,7 @@ CARE plug that sends notifications to patients (SMS) and clinicians (in-app + we
 1. Token bookings — confirm, reminder, cancel, reschedule. (patient SMS + user in-app/web push)
 2. Service requests — raised, duplicate, repeated within 30 days. (in-app)
 3. Diagnostic reports — ready. (in-app)
-4. Encounters — IP admission with location assigned, bed change, watched tag added (e.g. emergency). (in-app)
+4. Encounters — IP admission with location assigned, bed change, watched tag added (e.g. emergency), added to care team, became primary practitioner, discharged. (in-app)
 5. Medication stock — near expiry, low stock. (in-app)
 6. Stock deliveries — damaged, abandoned. (in-app)
 7. Referrals — raised. (in-app)
@@ -102,6 +102,17 @@ Duplicate and repeat alerts go to the requesters of the new and the earlier SR; 
 | `ENCOUNTER_TAG_NOTIFY_NAMES` | `["emergency"]` | Tag names to watch. Env: comma-separated, e.g. `ENCOUNTER_TAG_NOTIFY_NAMES=emergency,code blue`. Names are lowercased and trimmed, then matched exactly (no partial matches) against the tag's display name or the name of any of its parent tags, so listing a parent (`emergency`) also covers its child tags (`Emergency 1`, `Emergency 2`). Only tag configs with resource `encounter` count; patient tags never trigger. One alert per tag added; removing a tag sends nothing, re-adding alerts again. Empty disables it. |
 | `ENCOUNTER_TAG_ADDED_TITLE` | `{tag_name}: {patient_name}` | Inbox title. |
 | `ENCOUNTER_TAG_ADDED_BODY` | `{patient_name} was tagged {tag_name}.` | Inbox body. |
+| `ENCOUNTER_NOTIFY_CARE_TEAM_ADDED` | `True` | Notify each user newly added to an encounter's care team, with their role. |
+| `ENCOUNTER_CARE_TEAM_ADDED_TITLE` | `Added to care team: {patient_name}` | Inbox title. |
+| `ENCOUNTER_CARE_TEAM_ADDED_BODY` | `You were added to {patient_name}'s care team as {role_name}.` | Inbox body. |
+| `ENCOUNTER_CARE_TEAM_ADDED_PRIMARY_BODY` | `You were added to {patient_name}'s care team as {role_name} and are the primary practitioner.` | Inbox body when the added user is first in the care team (primary). |
+| `ENCOUNTER_NOTIFY_PRIMARY_CHANGED` | `True` | Notify an existing care team member who becomes primary (moved to first place, or the previous primary was removed). |
+| `ENCOUNTER_PRIMARY_CHANGED_TITLE` | `Primary practitioner: {patient_name}` | Inbox title. |
+| `ENCOUNTER_PRIMARY_CHANGED_BODY` | `You are now the primary practitioner for {patient_name} ({role_name}).` | Inbox body. |
+| `ENCOUNTER_NOTIFY_DISCHARGED` | `True` | Notify members of the encounter's departments when its status changes to `discharged`. Skipped if no department is linked. |
+| `ENCOUNTER_DISCHARGE_CLASSES` | `["imp", "obsenc", "emer"]` | Encounter classes that alert on discharge (the classes CARE's UI can discharge). Env: comma-separated. |
+| `ENCOUNTER_DISCHARGED_TITLE` | `Discharged: {patient_name}` | Inbox title. |
+| `ENCOUNTER_DISCHARGED_BODY` | `Discharge disposition: {discharge_disposition}` | Inbox body. |
 
 ### Medication stock (in-app)
 
@@ -173,6 +184,8 @@ Message bodies are Python `str.format` templates. Available placeholders per eve
 | Encounter IP created | `{patient_name}`, `{location_name}` |
 | Encounter bed transferred | `{patient_name}`, `{location_name}` (new bed), `{previous_location_name}` |
 | Encounter tag added | `{patient_name}`, `{tag_name}`, `{location_name}` (current bed, empty if none) |
+| Added to care team / became primary | `{patient_name}`, `{role_name}` (care team role, e.g. Physician) |
+| Encounter discharged | `{patient_name}`, `{discharge_disposition}` (e.g. Other health care facility; `Not specified` if empty) |
 | Medication near expiry | `{product_name}`, `{expiration_date}`, `{location_name}`, `{net_content}` |
 | Medication low stock | `{product_name}`, `{net_content}`, `{location_name}` |
 | Supply delivery damaged / abandoned | `{product_name}`, `{quantity}`, `{order_name}`, `{location_name}` |
@@ -195,7 +208,7 @@ Inbox feed. Ordered via `?ordering=` on `created_date` or `modified_date` (prefi
 
 | Filter | Type | Possible values |
 |---|---|---|
-| `event_type` | string (iexact) | `booking_confirmation`, `booking_reminder`, `booking_cancellation`, `booking_reschedule`, `service_request_raised`, `diagnostic_report_ready`, `encounter_ip_created`, `encounter_bed_transferred`, `encounter_tag_added`, `medication_stock_near_expiry`, `medication_stock_low`, `supply_delivery_damaged`, `supply_delivery_abandoned`, `delivery_order_abandoned`, `referral_raised`, `service_request_duplicate`, `service_request_repeat`, `medication_request_duplicate` |
+| `event_type` | string (iexact) | `booking_confirmation`, `booking_reminder`, `booking_cancellation`, `booking_reschedule`, `service_request_raised`, `diagnostic_report_ready`, `encounter_ip_created`, `encounter_bed_transferred`, `encounter_tag_added`, `encounter_care_team_added`, `encounter_primary_changed`, `encounter_discharged`, `medication_stock_near_expiry`, `medication_stock_low`, `supply_delivery_damaged`, `supply_delivery_abandoned`, `delivery_order_abandoned`, `referral_raised`, `service_request_duplicate`, `service_request_repeat`, `medication_request_duplicate` |
 | `resource_type` | string (iexact) | `booking`, `service_request`, `diagnostic_report`, `encounter`, `medication_stock`, `delivery_order`, `referral`, `medication_request` |
 | `resource_id` | UUID | external_id of the underlying resource |
 | `recipient` | UUID | external_id of the recipient user. Another user's id needs an admin role in the notification's facility (see Visibility) |

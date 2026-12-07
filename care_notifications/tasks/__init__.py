@@ -18,6 +18,13 @@ from care_notifications.tasks.diagnostic_report.notify_ready import (
 from care_notifications.tasks.encounter.notify_bed_transferred import (
     notify_encounter_bed_transferred,
 )
+from care_notifications.tasks.encounter.notify_care_team import (
+    notify_encounter_care_team_added,
+    notify_encounter_primary_changed,
+)
+from care_notifications.tasks.encounter.notify_discharged import (
+    notify_encounter_discharged,
+)
 from care_notifications.tasks.encounter.notify_tag_added import (
     notify_encounter_tags_added,
 )
