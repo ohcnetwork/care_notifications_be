@@ -100,10 +100,23 @@ DEFAULTS = {
     "BOOKING_NOTIFY_CANCEL_USERS": True,
     "BOOKING_NOTIFY_RESCHEDULED": True,
     "BOOKING_NOTIFY_RESCHEDULED_USERS": True,
-    "BOOKING_CONFIRMATION_SMS_TEXT": "Hi {patient_name}, your appointment is confirmed for {slot_start:%a, %d %b %Y %H:%M}. - Care",
-    "BOOKING_REMINDER_SMS_TEXT": "Reminder: {patient_name}, your appointment is at {slot_start:%a, %d %b %Y %H:%M}. - Care",
-    "BOOKING_CANCEL_SMS_TEXT": "Hi {patient_name}, your appointment for {slot_start:%a, %d %b %Y %H:%M} has been cancelled. - Care",
-    "BOOKING_RESCHEDULED_SMS_TEXT": "Hi {patient_name}, your previous appointment has been rescheduled. - Care",
+    "BOOKING_CONFIRMATION_SMS_TEXT": (
+        "Hi {patient_name}, your appointment with {resource_name} at {facility_name} is confirmed for "
+        "{slot_start:%a, %d %b %Y %I:%M %p}. Address: {facility_address}. Contact: {facility_phone}. - Care"
+    ),
+    "BOOKING_REMINDER_SMS_TEXT": (
+        "Reminder: {patient_name}, your appointment with {resource_name} at {facility_name} is on "
+        "{slot_start:%a, %d %b %Y %I:%M %p}. Address: {facility_address}. Contact: {facility_phone}. - Care"
+    ),
+    "BOOKING_CANCEL_SMS_TEXT": (
+        "Hi {patient_name}, your appointment with {resource_name} at {facility_name} on "
+        "{slot_start:%a, %d %b %Y %I:%M %p} has been cancelled. For help, call {facility_phone}. - Care"
+    ),
+    "BOOKING_RESCHEDULED_SMS_TEXT": (
+        "Hi {patient_name}, your appointment at {facility_name} on {slot_start:%a, %d %b %Y %I:%M %p} "
+        "has been rescheduled. You will receive the new appointment details shortly. "
+        "Contact: {facility_phone}. - Care"
+    ),
     "BOOKING_CONFIRMATION_USERS_TITLE": "New appointment: {patient_name}",
     "BOOKING_CONFIRMATION_USERS_BODY": "{slot_start:%a, %d %b %Y %H:%M}",
     "BOOKING_CANCEL_USERS_TITLE": "Appointment cancelled: {patient_name}",
@@ -116,6 +129,11 @@ DEFAULTS = {
     "DIAGNOSTIC_REPORT_NOTIFY_READY": True,
     "DIAGNOSTIC_REPORT_READY_TITLE": "Diagnostic report ready for {patient_name}",
     "DIAGNOSTIC_REPORT_READY_BODY": "",
+    "DIAGNOSTIC_REPORT_SMS_READY": True,
+    "DIAGNOSTIC_REPORT_READY_SMS_TEXT": (
+        "Hi {patient_name}, your test report is ready at {facility_name}. "
+        "Please collect it or contact {facility_phone}. - Care"
+    ),
     "SERVICE_REQUEST_NOTIFICATIONS_ENABLED": True,
     "SERVICE_REQUEST_NOTIFY_RAISED": True,
     "SERVICE_REQUEST_RAISED_TITLE": "New {service_request_title} request",
@@ -149,6 +167,12 @@ DEFAULTS = {
     "ENCOUNTER_DISCHARGE_CLASSES": ["imp", "obsenc", "emer"],
     "ENCOUNTER_DISCHARGED_TITLE": "Discharged: {patient_name}",
     "ENCOUNTER_DISCHARGED_BODY": "Discharge disposition: {discharge_disposition}",
+    "ENCOUNTER_SMS_DISCHARGED": True,
+    "ENCOUNTER_DISCHARGE_SMS_SKIP_DISPOSITIONS": ["exp"],
+    "ENCOUNTER_DISCHARGED_SMS_TEXT": (
+        "Hi, {patient_name} was discharged from {facility_name} on {discharge_time:%d %b %Y %I:%M %p}. "
+        "Discharge disposition: {discharge_disposition}. For queries, call {facility_phone}. - Care"
+    ),
     "MEDICATION_NOTIFICATIONS_ENABLED": True,
     "MEDICATION_NOTIFY_NEAR_EXPIRY": True,
     "MEDICATION_NOTIFY_LOW_STOCK": True,
@@ -176,6 +200,17 @@ DEFAULTS = {
     "MEDICATION_REQUEST_NOTIFY_DUPLICATE": True,
     "MEDICATION_REQUEST_DUPLICATE_TITLE": "Duplicate prescription: {medication_name}",
     "MEDICATION_REQUEST_DUPLICATE_BODY": "Patient: {patient_name}. Already active since {previous_date}.",
+    "MEDICATION_REQUEST_NOTIFY_HIGH_RISK": True,
+    "MEDICATION_REQUEST_HIGH_RISK_CATEGORY_SLUGS": ["high-risk"],
+    "MEDICATION_REQUEST_HIGH_RISK_TAGS": ["high risk"],
+    "MEDICATION_REQUEST_HIGH_RISK_TITLE": "High-risk medicine prescribed: {medication_name}",
+    "MEDICATION_REQUEST_HIGH_RISK_BODY": "Prescribed for {patient_name} by {prescriber_name}, who is not the primary practitioner. {reason}.",
+    "ACCOUNT_SMS_BILLING": True,
+    "ACCOUNT_BILLING_SMS_ENCOUNTER_CLASSES": ["imp"],
+    "ACCOUNT_BILLING_SMS_TEXT": (
+        "Hi {patient_name}, your bill at {facility_name} is ready for payment. "
+        "Please visit the billing counter or call {facility_phone}. - Care"
+    ),
     "WEBPUSH_NOTIFICATIONS_ENABLED": True,
     "WEBPUSH_VAPID_PUBLIC_KEY": "",
     "WEBPUSH_VAPID_PRIVATE_KEY": "",

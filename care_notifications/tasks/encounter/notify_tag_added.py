@@ -1,30 +1,18 @@
 from care.emr.models.encounter import Encounter
-from care.emr.models.tag_config import TagConfig
 from care.emr.resources.tag.config_spec import TagResource
 from celery import shared_task
 
+from care_notifications.common.tags import matching_tags
 from care_notifications.common.types import EventType, ResourceType
 from care_notifications.recipients.encounter import care_team_members, encounter_org_members
 from care_notifications.settings import plugin_settings
 from care_notifications.tasks.common import notify_users
 
 
-def normalise(name: str) -> str:
-    return " ".join((name or "").split()).casefold()
-
-
 def watched_tags(tag_ids):
-    """Encounter tags whose own name, or a parent's name, is in ENCOUNTER_TAG_NOTIFY_NAMES."""
-    names = {normalise(name) for name in plugin_settings.ENCOUNTER_TAG_NOTIFY_NAMES}
-    tags = list(TagConfig.objects.filter(id__in=tag_ids, resource=TagResource.encounter.value))
-    parent_ids = {pid for tag in tags for pid in (tag.parent_cache or [])}
-    parent_names = dict(TagConfig.objects.filter(id__in=parent_ids).values_list("id", "display"))
-    return [
-        tag
-        for tag in tags
-        if normalise(tag.display) in names
-        or any(normalise(parent_names.get(pid, "")) in names for pid in tag.parent_cache or [])
-    ]
+    return matching_tags(
+        tag_ids, TagResource.encounter.value, plugin_settings.ENCOUNTER_TAG_NOTIFY_NAMES
+    )
 
 
 @shared_task(autoretry_for=(Exception,), retry_kwargs={"max_retries": 3, "countdown": 60})

@@ -4,6 +4,7 @@ from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
 from care_notifications.handlers.medication_request.duplicate import handle_duplicate
+from care_notifications.handlers.medication_request.high_risk import handle_high_risk
 from care_notifications.settings import plugin_settings
 
 
@@ -31,3 +32,4 @@ def handle_notification(sender, instance: MedicationRequest, created: bool, **kw
         return
 
     handle_duplicate(instance)
+    handle_high_risk(instance)

@@ -1,6 +1,7 @@
 from celery import Celery, current_app
 
 from care_notifications.settings import plugin_settings
+from care_notifications.tasks.account.notify_billing import notify_account_billing
 from care_notifications.tasks.booking.notify_cancel import notify_cancel
 from care_notifications.tasks.booking.notify_users import (
     notify_cancel_users,
@@ -14,6 +15,7 @@ from care_notifications.tasks.booking.send_reminder import send_reminder
 from care_notifications.tasks.booking.sweep_reminders import sweep_reminders
 from care_notifications.tasks.diagnostic_report.notify_ready import (
     notify_diagnostic_report_ready,
+    notify_diagnostic_report_ready_sms,
 )
 from care_notifications.tasks.encounter.notify_bed_transferred import (
     notify_encounter_bed_transferred,
@@ -23,6 +25,7 @@ from care_notifications.tasks.encounter.notify_care_team import (
     notify_encounter_primary_changed,
 )
 from care_notifications.tasks.encounter.notify_discharged import (
+    notify_encounter_discharge_sms,
     notify_encounter_discharged,
 )
 from care_notifications.tasks.encounter.notify_tag_added import (
@@ -40,6 +43,9 @@ from care_notifications.tasks.inventory.notify_order_abandoned import (
 )
 from care_notifications.tasks.medication_request.notify_duplicate import (
     notify_medication_request_duplicate,
+)
+from care_notifications.tasks.medication_request.notify_high_risk import (
+    notify_medication_request_high_risk,
 )
 from care_notifications.tasks.medication.notify_low_stock import (
     notify_medication_low_stock,
