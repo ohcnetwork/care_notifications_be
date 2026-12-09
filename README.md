@@ -6,13 +6,14 @@ CARE plug that sends notifications to patients (SMS) and clinicians (in-app + we
 
 1. Token bookings — confirm, reminder, cancel, reschedule. (patient SMS + user in-app/web push)
 2. Service requests — raised, duplicate, repeated within 30 days. (in-app)
-3. Diagnostic reports — ready. (in-app)
-4. Encounters — IP admission with location assigned, bed change, watched tag added (e.g. emergency), added to care team, became primary practitioner, discharged. (in-app)
+3. Diagnostic reports — ready. (in-app + patient SMS)
+4. Encounters — IP admission with location assigned, bed change, watched tag added (e.g. emergency), added to care team, became primary practitioner, discharged. (in-app; discharge also patient SMS)
 5. Medication stock — near expiry, low stock. (in-app)
 6. Stock deliveries — damaged, abandoned. (in-app)
 7. Referrals — raised. (in-app)
-8. Medication requests — duplicate. (in-app)
-9. Web push — every clinician (in-app) notification is also delivered to subscribed browsers/devices. (web push)
+8. Medication requests — duplicate, high-risk medicine prescribed by a non-primary practitioner. (in-app)
+9. Accounts — IP patient's account marked for billing. (patient SMS)
+10. Web push — every clinician (in-app) notification is also delivered to subscribed browsers/devices. (web push)
 
 ## Install
 
@@ -32,6 +33,8 @@ Then `make build && make up`.
 
 ## Settings
 
+Patient SMS go through CARE's SMS backend (`SMS_BACKEND`: SNS in deployment, console locally) to the patient's `phone_number`. Each SMS is sent at most once per resource and event; every send is logged in `outbound_notifications`. Patients without a phone number are skipped, and an SMS text with an unknown placeholder is logged and not sent. A provider failure is retried by the task.
+
 ### Token bookings (SMS)
 
 | Key | Default | Description |
@@ -47,10 +50,10 @@ Then `make build && make up`.
 | `BOOKING_NOTIFY_CANCEL_USERS` | `True` | Send a cancellation in-app / web-push alert to the resource's users (same audience rule as confirmation). |
 | `BOOKING_NOTIFY_RESCHEDULED` | `True` | Send reschedule SMS. |
 | `BOOKING_NOTIFY_RESCHEDULED_USERS` | `True` | Send a reschedule in-app / web-push alert to the resource's users (same audience rule as confirmation). |
-| `BOOKING_CONFIRMATION_SMS_TEXT` | `Hi {patient_name}, your appointment is confirmed for {slot_start:%a, %d %b %Y %H:%M}. - Care` | Confirmation SMS body. |
-| `BOOKING_REMINDER_SMS_TEXT` | `Reminder: {patient_name}, your appointment is at {slot_start:%a, %d %b %Y %H:%M}. - Care` | Reminder SMS body. |
-| `BOOKING_CANCEL_SMS_TEXT` | `Hi {patient_name}, your appointment for {slot_start:%a, %d %b %Y %H:%M} has been cancelled. - Care` | Cancel SMS body. |
-| `BOOKING_RESCHEDULED_SMS_TEXT` | `Hi {patient_name}, your previous appointment has been rescheduled. - Care` | Reschedule SMS body. |
+| `BOOKING_CONFIRMATION_SMS_TEXT` | `Hi {patient_name}, your appointment with {resource_name} at {facility_name} is confirmed for {slot_start:%a, %d %b %Y %I:%M %p}. Address: {facility_address}. Contact: {facility_phone}. - Care` | Confirmation SMS body. |
+| `BOOKING_REMINDER_SMS_TEXT` | `Reminder: {patient_name}, your appointment with {resource_name} at {facility_name} is on {slot_start:%a, %d %b %Y %I:%M %p}. Address: {facility_address}. Contact: {facility_phone}. - Care` | Reminder SMS body. |
+| `BOOKING_CANCEL_SMS_TEXT` | `Hi {patient_name}, your appointment with {resource_name} at {facility_name} on {slot_start:%a, %d %b %Y %I:%M %p} has been cancelled. For help, call {facility_phone}. - Care` | Cancel SMS body. |
+| `BOOKING_RESCHEDULED_SMS_TEXT` | `Hi {patient_name}, your appointment at {facility_name} on {slot_start:%a, %d %b %Y %I:%M %p} has been rescheduled. You will receive the new appointment details shortly. Contact: {facility_phone}. - Care` | Reschedule SMS body (the new booking gets its own confirmation SMS). |
 | `BOOKING_CONFIRMATION_USERS_TITLE` | `New appointment: {patient_name}` | Confirmation alert title. Placeholders: `{patient_name}`, `{slot_start}`. |
 | `BOOKING_CONFIRMATION_USERS_BODY` | `{slot_start:%a, %d %b %Y %H:%M}` | Confirmation alert body. Same placeholders. |
 | `BOOKING_CANCEL_USERS_TITLE` | `Appointment cancelled: {patient_name}` | Cancellation alert title. Same placeholders. |
@@ -78,7 +81,7 @@ Then `make build && make up`.
 
 Duplicate and repeat alerts go to the requesters of the new and the earlier SR; if neither has a requester, to the encounter's care team.
 
-### Diagnostic reports (in-app)
+### Diagnostic reports (in-app + SMS)
 
 | Key | Default | Description                                                                                                               |
 |---|---|---------------------------------------------------------------------------------------------------------------------------|
@@ -86,6 +89,8 @@ Duplicate and repeat alerts go to the requesters of the new and the earlier SR; 
 | `DIAGNOSTIC_REPORT_NOTIFY_READY` | `True` | Notify when a DR transitions to `final`. Sent to the encounter's care team **and** the originating SR's requester.        |
 | `DIAGNOSTIC_REPORT_READY_TITLE` | `Diagnostic report ready for {patient_name}` | Inbox title.                                                                                                              |
 | `DIAGNOSTIC_REPORT_READY_BODY` | `` | Inbox body (empty by default; title carries enough).                                                                      |
+| `DIAGNOSTIC_REPORT_SMS_READY` | `True` | SMS the patient when a diagnostic report becomes final. |
+| `DIAGNOSTIC_REPORT_READY_SMS_TEXT` | `Hi {patient_name}, your test report is ready at {facility_name}. Please collect it or contact {facility_phone}. - Care` | Report-ready SMS body. `{report_name}` is also available; it is left out by default because SMS is not private. |
 
 ### Encounters (in-app)
 
@@ -113,6 +118,9 @@ Duplicate and repeat alerts go to the requesters of the new and the earlier SR; 
 | `ENCOUNTER_DISCHARGE_CLASSES` | `["imp", "obsenc", "emer"]` | Encounter classes that alert on discharge (the classes CARE's UI can discharge). Env: comma-separated. |
 | `ENCOUNTER_DISCHARGED_TITLE` | `Discharged: {patient_name}` | Inbox title. |
 | `ENCOUNTER_DISCHARGED_BODY` | `Discharge disposition: {discharge_disposition}` | Inbox body. |
+| `ENCOUNTER_SMS_DISCHARGED` | `True` | SMS the patient on discharge (same trigger and `ENCOUNTER_DISCHARGE_CLASSES` as the department alert; does not need a department). |
+| `ENCOUNTER_DISCHARGE_SMS_SKIP_DISPOSITIONS` | `["exp"]` | Discharge dispositions that never get a patient SMS (default: expired). Env: comma-separated. |
+| `ENCOUNTER_DISCHARGED_SMS_TEXT` | `Hi, {patient_name} was discharged from {facility_name} on {discharge_time:%d %b %Y %I:%M %p}. Discharge disposition: {discharge_disposition}. For queries, call {facility_phone}. - Care` | Discharge SMS body. |
 
 ### Medication stock (in-app)
 
@@ -160,6 +168,19 @@ Duplicate and repeat alerts go to the requesters of the new and the earlier SR; 
 | `MEDICATION_REQUEST_NOTIFY_DUPLICATE` | `True` | When an MR becomes `active` and the patient already has an `active` / `on_hold` MR for the same `requested_product` (or the same `medication` code when there is none). Sent to the requesters of both MRs; if neither has one, to the encounter's care team. |
 | `MEDICATION_REQUEST_DUPLICATE_TITLE` | `Duplicate prescription: {medication_name}` | Inbox title. |
 | `MEDICATION_REQUEST_DUPLICATE_BODY` | `Patient: {patient_name}. Already active since {previous_date}.` | Inbox body. |
+| `MEDICATION_REQUEST_NOTIFY_HIGH_RISK` | `True` | Notify the encounter's care team when a high-risk medicine is prescribed by someone other than the primary practitioner (first care team member). Fires once per prescription, the first time it becomes active (created active, or draft/on hold → active). Skipped when the care team is empty, the prescriber is the primary, or the prescription has no product knowledge. The prescriber is not notified. |
+| `MEDICATION_REQUEST_HIGH_RISK_CATEGORY_SLUGS` | `["high-risk"]` | Product knowledge category slugs that mark a medicine high risk; parent categories count, so child categories are covered. Matched case-insensitively on the slug without CARE's `f-<facility>-` / `i-` prefix. Env: comma-separated. |
+| `MEDICATION_REQUEST_HIGH_RISK_TAGS` | `["high risk"]` | Product knowledge tag names that mark a medicine high risk; matched like encounter tags (lowercased, trimmed, exact, parent tags included). Env: comma-separated. |
+| `MEDICATION_REQUEST_HIGH_RISK_TITLE` | `High-risk medicine prescribed: {medication_name}` | Inbox title. |
+| `MEDICATION_REQUEST_HIGH_RISK_BODY` | `Prescribed for {patient_name} by {prescriber_name}, who is not the primary practitioner. {reason}.` | Inbox body. |
+
+### Accounts (SMS)
+
+| Key | Default | Description |
+|---|---|---|
+| `ACCOUNT_SMS_BILLING` | `True` | SMS the patient when their account's billing status changes to `billing` (bill ready for payment). |
+| `ACCOUNT_BILLING_SMS_ENCOUNTER_CLASSES` | `["imp"]` | Only send for these encounter classes, using the account's primary encounter or else the patient's latest encounter at the facility. Empty sends for every account. Env: comma-separated. |
+| `ACCOUNT_BILLING_SMS_TEXT` | `Hi {patient_name}, your bill at {facility_name} is ready for payment. Please visit the billing counter or call {facility_phone}. - Care` | Billing SMS body. |
 
 ### Web push (in-app companion)
 
@@ -176,16 +197,18 @@ Message bodies are Python `str.format` templates. Available placeholders per eve
 
 | Event | Placeholders |
 |---|---|
-| Booking (all 4) | `{patient_name}`, `{slot_start}` (timezone-aware datetime; supports format specs like `{slot_start:%d %b %H:%M}`) |
+| Booking (all 4) | `{patient_name}`, `{slot_start}` (timezone-aware datetime; supports format specs like `{slot_start:%d %b %H:%M}`). SMS also: `{resource_name}` (practitioner, location or service), `{facility_name}`, `{facility_address}`, `{facility_phone}` |
 | Service request raised | `{patient_name}`, `{service_request_title}` |
 | Service request duplicate / repeat | `{patient_name}`, `{service_request_title}`, `{previous_date}` (when the earlier SR was raised) |
 | Medication request duplicate | `{patient_name}`, `{medication_name}`, `{previous_date}` (when the earlier MR was authored) |
-| Diagnostic report ready | `{patient_name}` |
+| Medication request high risk | `{patient_name}`, `{medication_name}`, `{prescriber_name}`, `{reason}` (e.g. `Category: High Risk` or `Tag: High risk`) |
+| Diagnostic report ready | `{patient_name}`. SMS also: `{report_name}`, `{facility_name}`, `{facility_address}`, `{facility_phone}` |
 | Encounter IP created | `{patient_name}`, `{location_name}` |
 | Encounter bed transferred | `{patient_name}`, `{location_name}` (new bed), `{previous_location_name}` |
 | Encounter tag added | `{patient_name}`, `{tag_name}`, `{location_name}` (current bed, empty if none) |
 | Added to care team / became primary | `{patient_name}`, `{role_name}` (care team role, e.g. Physician) |
-| Encounter discharged | `{patient_name}`, `{discharge_disposition}` (e.g. Other health care facility; `Not specified` if empty) |
+| Encounter discharged | `{patient_name}`, `{discharge_disposition}` (e.g. Other health care facility; `Not specified` if empty). SMS also: `{discharge_time}` (datetime), `{facility_name}`, `{facility_address}`, `{facility_phone}` |
+| Account billing (SMS) | `{patient_name}`, `{account_name}`, `{balance}`, `{facility_name}`, `{facility_address}`, `{facility_phone}` |
 | Medication near expiry | `{product_name}`, `{expiration_date}`, `{location_name}`, `{net_content}` |
 | Medication low stock | `{product_name}`, `{net_content}`, `{location_name}` |
 | Supply delivery damaged / abandoned | `{product_name}`, `{quantity}`, `{order_name}`, `{location_name}` |
@@ -208,7 +231,7 @@ Inbox feed. Ordered via `?ordering=` on `created_date` or `modified_date` (prefi
 
 | Filter | Type | Possible values |
 |---|---|---|
-| `event_type` | string (iexact) | `booking_confirmation`, `booking_reminder`, `booking_cancellation`, `booking_reschedule`, `service_request_raised`, `diagnostic_report_ready`, `encounter_ip_created`, `encounter_bed_transferred`, `encounter_tag_added`, `encounter_care_team_added`, `encounter_primary_changed`, `encounter_discharged`, `medication_stock_near_expiry`, `medication_stock_low`, `supply_delivery_damaged`, `supply_delivery_abandoned`, `delivery_order_abandoned`, `referral_raised`, `service_request_duplicate`, `service_request_repeat`, `medication_request_duplicate` |
+| `event_type` | string (iexact) | `booking_confirmation`, `booking_reminder`, `booking_cancellation`, `booking_reschedule`, `service_request_raised`, `diagnostic_report_ready`, `encounter_ip_created`, `encounter_bed_transferred`, `encounter_tag_added`, `encounter_care_team_added`, `encounter_primary_changed`, `encounter_discharged`, `medication_stock_near_expiry`, `medication_stock_low`, `supply_delivery_damaged`, `supply_delivery_abandoned`, `delivery_order_abandoned`, `referral_raised`, `service_request_duplicate`, `service_request_repeat`, `medication_request_duplicate`, `medication_request_high_risk` |
 | `resource_type` | string (iexact) | `booking`, `service_request`, `diagnostic_report`, `encounter`, `medication_stock`, `delivery_order`, `referral`, `medication_request` |
 | `resource_id` | UUID | external_id of the underlying resource |
 | `recipient` | UUID | external_id of the recipient user. Another user's id needs an admin role in the notification's facility (see Visibility) |
@@ -229,7 +252,7 @@ Inverse of `mark_read` — clears `read_at` back to `null`. Same body shape.
 
 ### `GET /outbound_notifications/`
 
-SMS audit log. Same filter params as in-app (`event_type`, `resource_type`, `resource_id`); ordering on `created_date` or `sent_at`. Possible `event_type` values currently emitted via SMS: `booking_confirmation`, `booking_reminder`, `booking_cancellation`, `booking_reschedule`. `resource_type`: `booking`.
+SMS audit log. Same filter params as in-app (`event_type`, `resource_type`, `resource_id`); ordering on `created_date` or `sent_at`. Possible `event_type` values currently emitted via SMS: `booking_confirmation`, `booking_reminder`, `booking_cancellation`, `booking_reschedule`, `diagnostic_report_ready`, `encounter_discharged`, `account_billing`. `resource_type`: `booking`, `diagnostic_report`, `encounter`, `account`.
 
 ### `GET /outbound_notifications/{id}/`
 

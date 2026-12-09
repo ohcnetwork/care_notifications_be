@@ -1,3 +1,5 @@
+import logging
+
 from care.emr.models.scheduling.booking import TokenBooking
 from care.utils.models.base import BaseModel
 
@@ -8,30 +10,61 @@ from care_notifications.common.types import EventType, ResourceType
 from care_notifications.models.outbound_notification import OutboundNotification
 from care_notifications.settings import plugin_settings
 
+logger = logging.getLogger(__name__)
+
 
 def get_booking(booking_id: int):
     try:
-        return TokenBooking.objects.select_related("patient", "token_slot").get(id=booking_id)
+        return TokenBooking.objects.select_related(
+            "patient",
+            "token_slot__resource__facility",
+            "token_slot__resource__user",
+            "token_slot__resource__location",
+            "token_slot__resource__healthcare_service",
+        ).get(id=booking_id)
     except TokenBooking.DoesNotExist:
         return None
 
 
-def dispatch(
+def send_patient_sms(
+    *,
     resource: BaseModel,
-    event_type: EventType,
     resource_type: ResourceType,
+    event_type: EventType,
+    phone_number: str | None,
+    template: str,
+    context: dict,
 ) -> bool:
-    notif = OutboundNotification.objects.create(
+    """Send one SMS per resource and event. OutboundNotification is the send log and the dedupe key."""
+    if not phone_number:
+        logger.info(
+            "No phone number for %s %s, skipping %s SMS",
+            resource_type.value,
+            resource.external_id,
+            event_type.value,
+        )
+        return False
+    try:
+        content = template.format(**context)
+    except (KeyError, IndexError, ValueError, AttributeError):
+        logger.exception("Invalid SMS template for %s", event_type.value)
+        return False
+
+    notif, created = OutboundNotification.objects.get_or_create(
         resource_type=resource_type.value,
         resource_id=resource.external_id,
         event_type=event_type.value,
     )
-
-    if not send_sms(resource, event_type):
-        notif.delete()
-        raise RuntimeError(
-            f"SMS dispatch failed for resource={resource.external_id} event={event_type.value}"
+    if not created:
+        return False
+    try:
+        send_sms([phone_number], content)
+    except Exception:
+        logger.exception(
+            "SMS send failed for %s %s (%s)", resource_type.value, resource.external_id, event_type.value
         )
+        notif.delete()
+        raise
     return True
 
 

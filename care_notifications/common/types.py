@@ -10,6 +10,7 @@ class ResourceType(str, Enum):
     delivery_order = "delivery_order"
     referral = "referral"
     medication_request = "medication_request"
+    account = "account"
 
 
 class EventType(str, Enum):
@@ -34,4 +35,6 @@ class EventType(str, Enum):
     service_request_duplicate = "service_request_duplicate"
     service_request_repeat = "service_request_repeat"
     medication_request_duplicate = "medication_request_duplicate"
+    medication_request_high_risk = "medication_request_high_risk"
+    account_billing = "account_billing"
 
