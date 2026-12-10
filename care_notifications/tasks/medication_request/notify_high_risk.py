@@ -69,8 +69,6 @@ def notify_medication_request_high_risk(medication_request_id: int):
         return
 
     recipients = User.objects.filter(id__in=team, is_active=True)
-    if prescriber:
-        recipients = recipients.exclude(id=prescriber.id)
 
     context = {
         "medication_name": medication_request.requested_product.name,

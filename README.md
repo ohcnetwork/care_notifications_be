@@ -13,7 +13,8 @@ CARE plug that sends notifications to patients (SMS) and clinicians (in-app + we
 7. Referrals — raised. (in-app)
 8. Medication requests — duplicate, high-risk medicine prescribed by a non-primary practitioner. (in-app)
 9. Accounts — IP patient's account marked for billing. (patient SMS)
-10. Web push — every clinician (in-app) notification is also delivered to subscribed browsers/devices. (web push)
+10. Detected issues — added on an encounter (drug interaction, allergy, duplicate therapy, …). (in-app)
+11. Web push — every clinician (in-app) notification is also delivered to subscribed browsers/devices. (web push)
 
 ## Install
 
@@ -168,11 +169,20 @@ Duplicate and repeat alerts go to the requesters of the new and the earlier SR; 
 | `MEDICATION_REQUEST_NOTIFY_DUPLICATE` | `True` | When an MR becomes `active` and the patient already has an `active` / `on_hold` MR for the same `requested_product` (or the same `medication` code when there is none). Sent to the requesters of both MRs; if neither has one, to the encounter's care team. |
 | `MEDICATION_REQUEST_DUPLICATE_TITLE` | `Duplicate prescription: {medication_name}` | Inbox title. |
 | `MEDICATION_REQUEST_DUPLICATE_BODY` | `Patient: {patient_name}. Already active since {previous_date}.` | Inbox body. |
-| `MEDICATION_REQUEST_NOTIFY_HIGH_RISK` | `True` | Notify the encounter's care team when a high-risk medicine is prescribed by someone other than the primary practitioner (first care team member). Fires once per prescription, the first time it becomes active (created active, or draft/on hold → active). Skipped when the care team is empty, the prescriber is the primary, or the prescription has no product knowledge. The prescriber is not notified. |
+| `MEDICATION_REQUEST_NOTIFY_HIGH_RISK` | `True` | Notify the encounter's care team when a high-risk medicine is prescribed by someone other than the primary practitioner (first care team member). Fires once per prescription, the first time it becomes active (created active, or draft/on hold → active). Skipped when the care team is empty, the prescriber is the primary, or the prescription has no product knowledge. |
 | `MEDICATION_REQUEST_HIGH_RISK_CATEGORY_SLUGS` | `["high-risk"]` | Product knowledge category slugs that mark a medicine high risk; parent categories count, so child categories are covered. Matched case-insensitively on the slug without CARE's `f-<facility>-` / `i-` prefix. Env: comma-separated. |
 | `MEDICATION_REQUEST_HIGH_RISK_TAGS` | `["high risk"]` | Product knowledge tag names that mark a medicine high risk; matched like encounter tags (lowercased, trimmed, exact, parent tags included). Env: comma-separated. |
 | `MEDICATION_REQUEST_HIGH_RISK_TITLE` | `High-risk medicine prescribed: {medication_name}` | Inbox title. |
 | `MEDICATION_REQUEST_HIGH_RISK_BODY` | `Prescribed for {patient_name} by {prescriber_name}, who is not the primary practitioner. {reason}.` | Inbox body. |
+
+### Detected issues (in-app)
+
+| Key | Default | Description |
+|---|---|---|
+| `DETECTED_ISSUE_NOTIFY_ADDED` | `True` | Notify the encounter's care team when a detected issue becomes active (created active, or draft → active). Once per issue; edits and later status changes do not re-alert. Skipped when the care team is empty. |
+| `DETECTED_ISSUE_NOTIFY_CATEGORIES` | `[]` | Detected issue category codes from CARE's `DetectedIssueCategoryOptions` (e.g. `DRG`, `ALGY`, `DUPTHPY`). Empty alerts on every category; otherwise only these. Unknown codes are logged and ignored. Env: comma-separated. |
+| `DETECTED_ISSUE_ADDED_TITLE` | `Detected issue ({severity}): {patient_name}` | Inbox title. |
+| `DETECTED_ISSUE_ADDED_BODY` | `{category}. Involves: {involved}.` | Inbox body. |
 
 ### Accounts (SMS)
 
@@ -208,6 +218,7 @@ Message bodies are Python `str.format` templates. Available placeholders per eve
 | Encounter tag added | `{patient_name}`, `{tag_name}`, `{location_name}` (current bed, empty if none) |
 | Added to care team / became primary | `{patient_name}`, `{role_name}` (care team role, e.g. Physician) |
 | Encounter discharged | `{patient_name}`, `{discharge_disposition}` (e.g. Other health care facility; `Not specified` if empty). SMS also: `{discharge_time}` (datetime), `{facility_name}`, `{facility_address}`, `{facility_phone}` |
+| Detected issue added | `{patient_name}`, `{severity}` (`high` / `moderate` / `low`), `{category}` (category code, e.g. `DRG`), `{involved}` (linked prescriptions, allergies, conditions, observations, reports and service requests; `not specified` if none) |
 | Account billing (SMS) | `{patient_name}`, `{account_name}`, `{balance}`, `{facility_name}`, `{facility_address}`, `{facility_phone}` |
 | Medication near expiry | `{product_name}`, `{expiration_date}`, `{location_name}`, `{net_content}` |
 | Medication low stock | `{product_name}`, `{net_content}`, `{location_name}` |
@@ -231,7 +242,7 @@ Inbox feed. Ordered via `?ordering=` on `created_date` or `modified_date` (prefi
 
 | Filter | Type | Possible values |
 |---|---|---|
-| `event_type` | string (iexact) | `booking_confirmation`, `booking_reminder`, `booking_cancellation`, `booking_reschedule`, `service_request_raised`, `diagnostic_report_ready`, `encounter_ip_created`, `encounter_bed_transferred`, `encounter_tag_added`, `encounter_care_team_added`, `encounter_primary_changed`, `encounter_discharged`, `medication_stock_near_expiry`, `medication_stock_low`, `supply_delivery_damaged`, `supply_delivery_abandoned`, `delivery_order_abandoned`, `referral_raised`, `service_request_duplicate`, `service_request_repeat`, `medication_request_duplicate`, `medication_request_high_risk` |
+| `event_type` | string (iexact) | `booking_confirmation`, `booking_reminder`, `booking_cancellation`, `booking_reschedule`, `service_request_raised`, `diagnostic_report_ready`, `encounter_ip_created`, `encounter_bed_transferred`, `encounter_tag_added`, `encounter_care_team_added`, `encounter_primary_changed`, `encounter_discharged`, `medication_stock_near_expiry`, `medication_stock_low`, `supply_delivery_damaged`, `supply_delivery_abandoned`, `delivery_order_abandoned`, `referral_raised`, `service_request_duplicate`, `service_request_repeat`, `medication_request_duplicate`, `medication_request_high_risk`, `detected_issue_added` |
 | `resource_type` | string (iexact) | `booking`, `service_request`, `diagnostic_report`, `encounter`, `medication_stock`, `delivery_order`, `referral`, `medication_request` |
 | `resource_id` | UUID | external_id of the underlying resource |
 | `recipient` | UUID | external_id of the recipient user. Another user's id needs an admin role in the notification's facility (see Visibility) |
@@ -289,11 +300,12 @@ Both the in-app row (inbox API) and the web-push `event.data` carry the same tar
 
 | Field | Location | Notes |
 |---|---|---|
-| `resource_type` | top-level | one of `encounter`, `service_request`, `diagnostic_report`, `medication_stock`, `booking`, `delivery_order`, `referral`, `medication_request` |
+| `resource_type` | top-level | one of `encounter`, `service_request`, `diagnostic_report`, `medication_stock`, `booking`, `delivery_order`, `referral`, `medication_request`, `detected_issue` |
 | `resource_id` | top-level | the resource's external_id |
 | `facility_id` | top-level | facility external_id. For `referral` it is the receiving facility; for a referral to an external organization it falls back to the referring encounter's facility, then the patient's most recent encounter's facility |
-| `payload.patient_id` | `payload` | present for `encounter`, `diagnostic_report`, `booking`, `referral`, `medication_request`, and the SR duplicate / repeat events |
-| `payload.encounter_id` | `payload` | present for `medication_request` |
+| `payload.patient_id` | `payload` | present for `encounter`, `diagnostic_report`, `booking`, `referral`, `medication_request`, `detected_issue`, and the SR duplicate / repeat events |
+| `payload.encounter_id` | `payload` | present for `medication_request` and `detected_issue` |
+| `payload.category` / `payload.severity` / `payload.involved` | `payload` | present for `detected_issue`: category code (e.g. `DRG`), severity, and the linked records' names |
 | `payload.previous_id` | `payload` | present for duplicate / repeat events: the earlier SR / MR |
 | `payload.location_id` | `payload` | present for `medication_stock` (this is the route target — see note), `delivery_order` (the destination location) and `encounter_bed_transferred` (the new bed) |
 | `payload.order_kind` | `payload` | present for `delivery_order`: `internal` (location to location) or `external` (from a supplier) |
@@ -313,6 +325,7 @@ Both the in-app row (inbox API) and the web-push `event.data` carry the same tar
 | `booking` | `/facility/{facility_id}/patient/{patient_id}/appointments/{resource_id}` |
 | `referral` | `/referrals/{resource_id}` |
 | `medication_request` | `/facility/{facility_id}/patient/{patient_id}/encounter/{encounter_id}/medicines` |
+| `detected_issue` | `/facility/{facility_id}/patient/{patient_id}/encounter/{encounter_id}/detected_issues` |
 
 ### Reference resolver
 

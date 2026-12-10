@@ -11,6 +11,7 @@ class ResourceType(str, Enum):
     referral = "referral"
     medication_request = "medication_request"
     account = "account"
+    detected_issue = "detected_issue"
 
 
 class EventType(str, Enum):
@@ -37,4 +38,5 @@ class EventType(str, Enum):
     medication_request_duplicate = "medication_request_duplicate"
     medication_request_high_risk = "medication_request_high_risk"
     account_billing = "account_billing"
+    detected_issue_added = "detected_issue_added"
 

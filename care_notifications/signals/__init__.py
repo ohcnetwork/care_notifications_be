@@ -2,6 +2,7 @@
 from care_notifications.signals import (  # noqa: F401
     account,
     booking,
+    detected_issue,
     diagnostic_report,
     encounter,
     location_encounter,
