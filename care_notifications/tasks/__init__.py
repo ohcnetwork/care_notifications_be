@@ -13,6 +13,7 @@ from care_notifications.tasks.booking.notify_confirmation import notify_confirma
 from care_notifications.tasks.booking.notify_rescheduled import notify_rescheduled
 from care_notifications.tasks.booking.send_reminder import send_reminder
 from care_notifications.tasks.booking.sweep_reminders import sweep_reminders
+from care_notifications.tasks.detected_issue.notify_added import notify_detected_issue_added
 from care_notifications.tasks.diagnostic_report.notify_ready import (
     notify_diagnostic_report_ready,
     notify_diagnostic_report_ready_sms,

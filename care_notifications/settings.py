@@ -205,6 +205,10 @@ DEFAULTS = {
     "MEDICATION_REQUEST_HIGH_RISK_TAGS": ["high risk"],
     "MEDICATION_REQUEST_HIGH_RISK_TITLE": "High-risk medicine prescribed: {medication_name}",
     "MEDICATION_REQUEST_HIGH_RISK_BODY": "Prescribed for {patient_name} by {prescriber_name}, who is not the primary practitioner. {reason}.",
+    "DETECTED_ISSUE_NOTIFY_ADDED": True,
+    "DETECTED_ISSUE_NOTIFY_CATEGORIES": [],
+    "DETECTED_ISSUE_ADDED_TITLE": "Detected issue ({severity}): {patient_name}",
+    "DETECTED_ISSUE_ADDED_BODY": "{category}. Involves: {involved}.",
     "ACCOUNT_SMS_BILLING": True,
     "ACCOUNT_BILLING_SMS_ENCOUNTER_CLASSES": ["imp"],
     "ACCOUNT_BILLING_SMS_TEXT": (
