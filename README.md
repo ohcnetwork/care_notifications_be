@@ -5,7 +5,7 @@ CARE plug that sends notifications to patients (SMS) and clinicians (in-app + we
 ## Currently supports
 
 1. Token bookings — confirm, reminder, cancel, reschedule. (patient SMS + user in-app/web push)
-2. Service requests — raised, duplicate, repeated within 30 days. (in-app)
+2. Service requests — raised, duplicate, repeated within 30 days, abnormal (high / low) result. (in-app)
 3. Diagnostic reports — ready. (in-app + patient SMS)
 4. Encounters — IP admission with location assigned, bed change, watched tag added (e.g. emergency), added to care team, became primary practitioner, discharged. (in-app; discharge also patient SMS)
 5. Medication stock — near expiry, low stock. (in-app)
@@ -79,6 +79,10 @@ Patient SMS go through CARE's SMS backend (`SMS_BACKEND`: SNS in deployment, con
 | `SERVICE_REQUEST_REPEAT_WINDOW_DAYS` | `30` | Look-back window for repeat requests. |
 | `SERVICE_REQUEST_REPEAT_TITLE` | `Repeat request: {service_request_title}` | Inbox title. |
 | `SERVICE_REQUEST_REPEAT_BODY` | `Patient: {patient_name}. Already done on {previous_date}.` | Inbox body. |
+| `SERVICE_REQUEST_NOTIFY_RESULT_ABNORMAL` | `True` | Notify the service request's requester when a diagnostic report on it is approved (becomes `final`) and any result or result component has a watched interpretation. Once per report. |
+| `SERVICE_REQUEST_INTERPRETATION_NOTIFY_VALUES` | `["high", "low"]` | Interpretation names (the `display` CARE computes from the observation definition's ranges) that trigger the alert. Lowercased, trimmed, exact match, so `Borderline High` does not count. Env: comma-separated. |
+| `SERVICE_REQUEST_RESULT_ABNORMAL_TITLE` | `Abnormal result: {report_name} - {patient_name}` | Inbox title. |
+| `SERVICE_REQUEST_RESULT_ABNORMAL_BODY` | `{results}` | Inbox body. |
 
 Duplicate and repeat alerts go to the requesters of the new and the earlier SR; if neither has a requester, to the encounter's care team.
 
@@ -209,6 +213,7 @@ Message bodies are Python `str.format` templates. Available placeholders per eve
 |---|---|
 | Booking (all 4) | `{patient_name}`, `{slot_start}` (timezone-aware datetime; supports format specs like `{slot_start:%d %b %H:%M}`). SMS also: `{resource_name}` (practitioner, location or service), `{facility_name}`, `{facility_address}`, `{facility_phone}` |
 | Service request raised | `{patient_name}`, `{service_request_title}` |
+| Service request abnormal result | `{patient_name}`, `{report_name}`, `{results}` (each flagged result as `name value unit (interpretation)`, joined by `; `) |
 | Service request duplicate / repeat | `{patient_name}`, `{service_request_title}`, `{previous_date}` (when the earlier SR was raised) |
 | Medication request duplicate | `{patient_name}`, `{medication_name}`, `{previous_date}` (when the earlier MR was authored) |
 | Medication request high risk | `{patient_name}`, `{medication_name}`, `{prescriber_name}`, `{reason}` (e.g. `Category: High Risk` or `Tag: High risk`) |
@@ -242,7 +247,7 @@ Inbox feed. Ordered via `?ordering=` on `created_date` or `modified_date` (prefi
 
 | Filter | Type | Possible values |
 |---|---|---|
-| `event_type` | string (iexact) | `booking_confirmation`, `booking_reminder`, `booking_cancellation`, `booking_reschedule`, `service_request_raised`, `diagnostic_report_ready`, `encounter_ip_created`, `encounter_bed_transferred`, `encounter_tag_added`, `encounter_care_team_added`, `encounter_primary_changed`, `encounter_discharged`, `medication_stock_near_expiry`, `medication_stock_low`, `supply_delivery_damaged`, `supply_delivery_abandoned`, `delivery_order_abandoned`, `referral_raised`, `service_request_duplicate`, `service_request_repeat`, `medication_request_duplicate`, `medication_request_high_risk`, `detected_issue_added` |
+| `event_type` | string (iexact) | `booking_confirmation`, `booking_reminder`, `booking_cancellation`, `booking_reschedule`, `service_request_raised`, `diagnostic_report_ready`, `encounter_ip_created`, `encounter_bed_transferred`, `encounter_tag_added`, `encounter_care_team_added`, `encounter_primary_changed`, `encounter_discharged`, `medication_stock_near_expiry`, `medication_stock_low`, `supply_delivery_damaged`, `supply_delivery_abandoned`, `delivery_order_abandoned`, `referral_raised`, `service_request_duplicate`, `service_request_repeat`, `service_request_result_abnormal`, `medication_request_duplicate`, `medication_request_high_risk`, `detected_issue_added` |
 | `resource_type` | string (iexact) | `booking`, `service_request`, `diagnostic_report`, `encounter`, `medication_stock`, `delivery_order`, `referral`, `medication_request` |
 | `resource_id` | UUID | external_id of the underlying resource |
 | `recipient` | UUID | external_id of the recipient user. Another user's id needs an admin role in the notification's facility (see Visibility) |
@@ -303,9 +308,10 @@ Both the in-app row (inbox API) and the web-push `event.data` carry the same tar
 | `resource_type` | top-level | one of `encounter`, `service_request`, `diagnostic_report`, `medication_stock`, `booking`, `delivery_order`, `referral`, `medication_request`, `detected_issue` |
 | `resource_id` | top-level | the resource's external_id |
 | `facility_id` | top-level | facility external_id. For `referral` it is the receiving facility; for a referral to an external organization it falls back to the referring encounter's facility, then the patient's most recent encounter's facility |
-| `payload.patient_id` | `payload` | present for `encounter`, `diagnostic_report`, `booking`, `referral`, `medication_request`, `detected_issue`, and the SR duplicate / repeat events |
+| `payload.patient_id` | `payload` | present for `encounter`, `diagnostic_report`, `booking`, `referral`, `medication_request`, `detected_issue`, and the SR duplicate / repeat / abnormal result events |
 | `payload.encounter_id` | `payload` | present for `medication_request` and `detected_issue` |
 | `payload.category` / `payload.severity` / `payload.involved` | `payload` | present for `detected_issue`: category code (e.g. `DRG`), severity, and the linked records' names |
+| `payload.diagnostic_report_id` | `payload` | present for `service_request_result_abnormal`: the approved report |
 | `payload.previous_id` | `payload` | present for duplicate / repeat events: the earlier SR / MR |
 | `payload.location_id` | `payload` | present for `medication_stock` (this is the route target — see note), `delivery_order` (the destination location) and `encounter_bed_transferred` (the new bed) |
 | `payload.order_kind` | `payload` | present for `delivery_order`: `internal` (location to location) or `external` (from a supplier) |
