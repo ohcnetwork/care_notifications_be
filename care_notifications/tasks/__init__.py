@@ -62,6 +62,9 @@ from care_notifications.tasks.service_request.notify_duplicate import (
 from care_notifications.tasks.service_request.notify_raised import (
     notify_service_request_raised,
 )
+from care_notifications.tasks.service_request.notify_result_abnormal import (
+    notify_service_request_result_abnormal,
+)
 
 
 @current_app.on_after_finalize.connect

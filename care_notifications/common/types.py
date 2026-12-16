@@ -35,6 +35,7 @@ class EventType(str, Enum):
     referral_raised = "referral_raised"
     service_request_duplicate = "service_request_duplicate"
     service_request_repeat = "service_request_repeat"
+    service_request_result_abnormal = "service_request_result_abnormal"
     medication_request_duplicate = "medication_request_duplicate"
     medication_request_high_risk = "medication_request_high_risk"
     account_billing = "account_billing"
